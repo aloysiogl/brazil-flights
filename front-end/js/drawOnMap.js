@@ -11,24 +11,34 @@ const drawTrajectories = routesCountsList => {
         }
     })
 
+    // Phones struggle with thousands of lines, so they get the busiest routes only
+    if (window.matchMedia('(pointer: coarse)').matches) {
+        linesStrings.sort((a, b) => b.strokeIntensity - a.strokeIntensity)
+        linesStrings.splice(1500)
+    }
+    // Animating every line is too slow when there are many of them
+    const fade = linesStrings.length > 1000 ? 0 : 800
+
     // Draw trajectories
     var routes = ctx.routesGroup.selectAll('path').data(linesStrings, d => d.id)
 
-    routes
+    const opacity = d => 0.15 + d.strokeIntensity
+
+    const added = routes
         .enter()
         .append('path')
-        .transition()
-        .duration(800)
         .attr('class', 'route')
         .attr('d', ctx.geoPathGenerator)
-        .attr('opacity', d => 0.15 + d.strokeIntensity)
 
-    routes
-        .transition()
-        .duration(800)
-        .attr('opacity', d => 0.15 + d.strokeIntensity)
-
-    routes.exit().transition().duration(800).attr('opacity', 0).remove()
+    if (fade) {
+        added.transition().duration(fade).attr('opacity', opacity)
+        routes.transition().duration(fade).attr('opacity', opacity)
+        routes.exit().transition().duration(fade).attr('opacity', 0).remove()
+    } else {
+        added.attr('opacity', opacity)
+        routes.interrupt().attr('opacity', opacity)
+        routes.exit().remove()
+    }
 }
 
 const drawAirportDensity = routesCountsList => {

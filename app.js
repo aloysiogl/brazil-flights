@@ -7,7 +7,17 @@ const PORT = process.env.PORT || 3000;
 
 // Create app and assign the files to be returned in the front end
 const app = express();
-app.use(express.static(__dirname + '/front-end'))
+// The site's files and data rarely change, so browsers may keep them for a day.
+app.use(express.static(__dirname + '/front-end', {
+  maxAge: '1d',
+  setHeaders: (response, file) => {
+    // Served as plain JSON so that App Engine compresses the map files.
+    if (file.endsWith('.geojson')) response.setHeader('Content-Type', 'application/json')
+  },
+}))
+
+const isUnfiltered = (filters) =>
+  Object.values(filters).every((value) => ['', 'null', '[]'].includes(value))
 
 // Handle queries
 const { runQuery } = require(__dirname + '/back-end/runQuery.js')
@@ -22,9 +32,17 @@ app.get('/query', async (request, response) => {
     return response.status(400).json({ error: 'invalid query' })
   }
 
+  response.setHeader('Access-Control-Allow-Origin', '*')
+  const cacheControl = 'public, max-age=86400'
+  if (isUnfiltered(filters)) {
+    // Precomputed by scripts/snapshot_defaults.js
+    response.setHeader('Cache-Control', cacheControl)
+    return response.sendFile(`${__dirname}/back-end/defaults/${name}.json`, { cacheControl: false })
+  }
+
   try {
     const data = await runQuery(query)
-    response.setHeader('Access-Control-Allow-Origin', '*')
+    response.setHeader('Cache-Control', cacheControl)
     response.json(data)
   } catch (error) {
     console.error(error)
