@@ -1,3 +1,3 @@
 # How to deploy
 
-Just use `glcoud app deploy`. Needs the `google-credentials.json` file to work.
+Run `gcloud app deploy --project brazil-flights`.

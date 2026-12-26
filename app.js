@@ -14,16 +14,22 @@ const { runQuery } = require(__dirname + '/back-end/runQuery.js')
 const { sqlQuery } = require(__dirname  + '/back-end/sqlQueries.js')
 
 app.get('/query', async (request, response) => {
-  var { name, ...filters } = url.parse(request.url, true).query
-  var sql = sqlQuery(name, filters)
+  const { name, ...filters } = url.parse(request.url, true).query
+  let query
+  try {
+    query = sqlQuery(name, filters)
+  } catch (error) {
+    return response.status(400).json({ error: 'invalid query' })
+  }
 
-  const data = await runQuery(sql)
-
-  response.statusCode = 200
-  response.setHeader('Access-Control-Allow-Origin', '*')
-  response.setHeader('Content-Type', 'application/json')
-  response.write(JSON.stringify(data))
-  response.end()
+  try {
+    const data = await runQuery(query)
+    response.setHeader('Access-Control-Allow-Origin', '*')
+    response.json(data)
+  } catch (error) {
+    console.error(error)
+    response.status(500).json({ error: 'query failed' })
+  }
 });
 
 app.listen(PORT, () => console.log(`Express server currently running on port ${PORT}`))

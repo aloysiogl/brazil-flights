@@ -16,3 +16,9 @@
 
 # Node.js dependencies:
 node_modules/
+# Only the website is deployed
+/data/
+/scripts/
+/notebooks/
+/doc/
+.DS_Store

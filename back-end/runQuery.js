@@ -1,16 +1,29 @@
 const { BigQuery } = require('@google-cloud/bigquery')
 
-const options = {
-  projectId: 'my-project-1501985873141',
-}
-const bigquery = new BigQuery(options)
+// Uses the App Engine service account; no key file needed.
+const bigquery = new BigQuery({ projectId: 'brazil-flights' })
 
-const runQuery = async (query) => {
-  const [job] = await bigquery.createQueryJob({ query })
-  const [rows] = await job.getQueryResults()
-  return rows
+// The data is static, so answers are cached to spare the monthly free quota.
+const cache = new Map()
+const CACHE_ENTRIES = 200
+
+const runQuery = async (options) => {
+    const key = JSON.stringify(options)
+    if (cache.has(key)) return cache.get(key)
+
+    const [job] = await bigquery.createQueryJob({
+        ...options,
+        location: 'EU',
+        // The whole table is far smaller than this.
+        maximumBytesBilled: String(1024 ** 3),
+    })
+    const [rows] = await job.getQueryResults()
+
+    cache.set(key, rows)
+    if (cache.size > CACHE_ENTRIES) cache.delete(cache.keys().next().value)
+    return rows
 }
 
 module.exports = {
-  runQuery,
+    runQuery,
 }
